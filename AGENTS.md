@@ -1,0 +1,45 @@
+# Project Agent Guidelines
+
+## Mandatory Pre-Commit Audit (Anti-Drift Gate)
+Before reporting a task as complete or creating a commit, you MUST perform all checks below:
+1. Re-read every numbered requirement in the user's prompt one by one.
+2. Run `git diff` (and `git status`) and map each requirement to the exact file and line range changed. If any requirement was skipped or only partially edited, fix it before proceeding.
+3. Never weaken or bypass the core security & safety guardrails listed below.
+4. Run syntax, encoding, and privacy checks before committing (`node --check .\wb-passive-helper.user.js`, UTF-8 without BOM + LF verification, and sensitive-string scan) and report exact pass/fail output.
+
+## Repository-Specific Guardrails
+- **Encoding & Line Endings:**
+  - All text files (`.user.js`, `.md`, `.yml`, `.gitignore`, `LICENSE`): **UTF-8 without BOM + LF**.
+- **Passive-First & Account Safety:**
+  - NEVER add automatic or background Weibo API requests on page load, scroll, or SPA navigation.
+  - NEVER export or transmit user cookies.
+  - Keep `⚠️ 查API` strictly manual-only with per-post/per-OID deduplication, 5s cooldown, and circuit-breaker protection on HTTP `401`/`403`/`414`/`418`/`429`, restricted redirects, and JSON challenge/rate-limit signals.
+- **Zero Telemetry & Minimal `@connect`:**
+  - NEVER add developer backends, analytics, or wildcard `@connect *`. Keep `@connect` strictly limited to the official Weibo/Sina domains in `wb-passive-helper.user.js`.
+- **Trusted Types CSP Compliance & Viewer Security:**
+  - NEVER introduce `DOMParser`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `document.write` in `wb-passive-helper.user.js`.
+  - Keep `#wb_media_viewer=` restricted strictly to `https://` URLs and clear any `createDownloadStatusReporter` heartbeat intervals in `finally`.
+- **PowerShell Safety & Privacy Hygiene:**
+  - Keep URLs single-quoted (`psQuote`) and `$env:` output paths double-quoted (`psPathQuote`) for both Windows PowerShell 5.1 and PowerShell 7 compatibility.
+  - Keep filenames sanitized and capped at `MAX_FILENAME_LEN` (160 chars).
+  - Keep Traditional Chinese wording consistent (`未登入`, not `免登入`).
+  - NEVER commit local `.html` / SingleFile captures, personal Weibo handles, private shortcodes, exported record JSONs, cookies, or hardcoded local paths (`C:\Users\...`).
+
+## Git Commit & Attribution Rules
+- NEVER modify `git config user.name` or `git config user.email`.
+- NEVER invent unverified `@users.noreply.github.com` addresses.
+- Append ONLY the git trailer(s) matching the tool/harness actually contributing to that commit (separated by a blank line at the end of the commit message).
+- NEVER copy unrelated tools' trailers from the reference table into a commit unless they actually contributed or the user explicitly specifies them.
+
+### Approved Trailer Reference (Use ONLY Applicable Identities)
+- **Gemini Code Assist / Web Architecture & Code Collaboration**:
+  Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>
+- **Gemini CLI**:
+  Co-authored-by: gemini-cli[bot] <218312386+gemini-cli[bot]@users.noreply.github.com>
+- **Antigravity (Google DeepMind)**:
+  Co-authored-by: Antigravity (Google DeepMind) <noreply@google.com>
+- **OpenCode (Meta Muse Ember 1.1)**:
+  Co-authored-by: opencode-agent[bot] <219766164+opencode-agent[bot]@users.noreply.github.com>
+  Co-authored-by: Meta Muse Ember 1.1 <noreply@meta.ai>
+- **OpenAI Codex (Local CLI / Connector)**:
+  Co-authored-by: chatgpt-codex-connector[bot] <199175422+chatgpt-codex-connector[bot]@users.noreply.github.com>

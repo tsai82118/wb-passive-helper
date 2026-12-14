@@ -1,0 +1,145 @@
+name: "Bug Report / 問題回報"
+description: "Report a reproducible bug in Weibo Passive Media Helper. / 回報可重現的異常、403 問題或解析錯誤。"
+title: "[Bug]: "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! / 感謝回報問題！
+
+        **Before submitting / 提交前請先確認：**
+        - Check whether this issue has already been reported. / 先搜尋現有 Issues 避免重複回報。
+        - Read `README.md` and `CONTRIBUTING.md`. / 已閱讀說明文件與貢獻指南。
+        - **NEVER** paste Weibo cookies, `SUB`/`SUBP`, private post URLs, personal tokens, or saved `.html` captures. / **切勿**貼上任何微博 Cookie、`SUB`/`SUBP`、私人貼文連結或個人隱私資訊。
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "Pre-submission Checklist / 提交前確認"
+      options:
+        - label: "I have checked existing issues. / 我已搜尋確認沒有重複的 Issue。"
+          required: true
+        - label: "I have removed all sensitive information (cookies, private URLs, personal handles) from logs and screenshots. / 我已移除日誌與截圖中的所有敏感與隱私資訊。"
+          required: true
+        - label: "I am using the latest released version of the script. / 我已更新至最新發佈版本。"
+          required: true
+
+  - type: input
+    id: script-version
+    attributes:
+      label: "Script Version / 腳本版本"
+      placeholder: "e.g. 1.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: "Browser / 瀏覽器"
+      options:
+        - "Firefox"
+        - "Chrome"
+        - "Microsoft Edge"
+        - "Brave / Vivaldi / Other Chromium"
+        - "Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: manager
+    attributes:
+      label: "Userscript Manager / 腳本管理器"
+      options:
+        - "Tampermonkey"
+        - "Violentmonkey"
+        - "Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: login-state
+    attributes:
+      label: "Weibo Login State / 微博登入狀態"
+      options:
+        - "Logged in / 已登入"
+        - "Visitor / Logged out / 訪客或未登入"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: shell-env
+    attributes:
+      label: "Shell & OS (if HLS FFmpeg / external CLI related) / 終端機環境（選填）"
+      options:
+        - "N/A (Browser / UI issue only)"
+        - "Windows PowerShell 5.1"
+        - "PowerShell 7 (pwsh)"
+        - "Windows cmd.exe"
+        - "macOS / Linux"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: media-type
+    attributes:
+      label: "Affected Media Type / 受影響媒體類型"
+      options:
+        - "Single / Multi Photo Post / 單圖或多圖貼文"
+        - "Long Photo / GIF / 長圖或動圖"
+        - "Live Photo (.mov / .mp4) / 動態實況圖"
+        - "Single Video / TV Video / 單檔影片或影片專頁"
+        - "Mixed Media Post (Photo + Video) / 圖文影片混排"
+        - "Repost / 轉發原博"
+        - "Album / Feed Lightbox / 相簿或動態大圖燈箱"
+        - "Live Replay HLS (.m3u8) / 直播回放串流"
+        - "Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: "Affected Feature / 受影響功能"
+      options:
+        - "Background Photo Viewer (🖼️ 背景開原圖) / 同源背景開原圖"
+        - "Batch Photo / Live / All Save & Status Bar / 批次另存與進度狀態列"
+        - "Selective Retry / Open Failed Items / 僅重試或開啟失敗項目"
+        - "Video Track Selection (4K / HDR / HEVC) / 影片畫質偵測與另存"
+        - "Original / oslarge / ajax/download Strategy / 三級原圖策略切換"
+        - "Downloaded Badge / Local Account Timestamp History / 已下載標記與帳號記憶"
+        - "Manual API Lookup (⚠️ 查API) / 手動查 API 與熔斷"
+        - "Floating UI / Drag & Lightbox Auto-Popup / 懸浮介面與燈箱彈出"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Bug Description / 問題描述"
+      description: "Describe what happened and what you expected instead. / 請說明實際發生的狀況（例如 HTTP 狀態碼或狀態列訊息）與預期行為。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Steps to Reproduce / 重現步驟"
+      placeholder: |
+        1. Open a supported Weibo page (e.g. single post, TV page, or album lightbox).
+        2. Wait for the floating panel to detect media.
+        3. Click ...
+        4. Observe the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Error Messages / Sanitized Logs / 錯誤訊息或去敏日誌（選填）"
+      description: "Optional. Remove cookies, private URLs, personal usernames, and signed CDN parameters before submitting. / 選填。貼上前請務必移除 Cookie、私人網址、個人帳號名與帶簽名的 CDN 連結。"
+      render: text
+    validations:
+      required: false
