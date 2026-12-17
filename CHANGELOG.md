@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1] - 2026-12-17
+### Fixed
+- 將 `normalizeUrl` 的多段轉義還原改為單次掃描（single-pass regex + `Map` 查表），避免 `\u0026amp;` 遭到二次反轉義，消除 CodeQL `js/double-escaping` 警告。
+
 ## [1.1.0] - 2026-12-14
 ### Added
 - 新增 `@homepageURL`、`@supportURL`、`@downloadURL` 與 `@updateURL` 發佈 Metadata，並完成完整 GitHub 雙語文件、貢獻者與致謝規範以及社群模板配置。

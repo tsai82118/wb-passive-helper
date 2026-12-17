@@ -3,7 +3,7 @@
 // @name:zh-CN         微博最高画质下载栏（影音图・Live图・长图全能・时间戳记忆）
 // @name:en            Weibo Passive Media Helper (HD/4K Video, Original/Long Photos, LivePhoto & Local Memory)
 // @namespace          local.weibo.media
-// @version            1.1.0
+// @version            1.1.1
 // @author             tsai82118
 // @license            MIT
 // @homepageURL        https://github.com/tsai82118/wb-passive-helper
@@ -541,14 +541,18 @@
   let downloadBusy = false;
 
   // ====== URL 與畫質工具 ======
+  const URL_ESCAPE_MAP = new Map([
+    ['\\u0026', '&'],
+    ['\\u003d', '='],
+    ['\\/', '/'],
+    ['&amp;', '&'],
+  ]);
+
   const normalizeUrl = (raw) => {
     if (typeof raw !== 'string') return '';
     let u = raw
       .trim()
-      .replace(/\\u0026/gi, '&')
-      .replace(/\\u003d/gi, '=')
-      .replace(/\\\//g, '/')
-      .replace(/&amp;/gi, '&');
+      .replace(/\\u0026|\\u003d|\\\/|&amp;/gi, (m) => URL_ESCAPE_MAP.get(m.toLowerCase()) || m);
     if (!u || /^(?:blob|data|javascript):/i.test(u)) return '';
     if (u.startsWith('//')) u = 'https:' + u;
     else if (u.startsWith('http://')) u = 'https://' + u.slice(7);
