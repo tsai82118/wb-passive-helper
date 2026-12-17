@@ -3,16 +3,16 @@
 // @name:zh-CN         微博最高画质下载栏（影音图・Live图・长图全能・时间戳记忆）
 // @name:en            Weibo Passive Media Helper (HD/4K Video, Original/Long Photos, LivePhoto & Local Memory)
 // @namespace          local.weibo.media
-// @version            1.1.1
+// @version            1.2.0
 // @author             tsai82118
 // @license            MIT
 // @homepageURL        https://github.com/tsai82118/wb-passive-helper
 // @supportURL         https://github.com/tsai82118/wb-passive-helper/issues
 // @downloadURL        https://raw.githubusercontent.com/tsai82118/wb-passive-helper/main/wb-passive-helper.user.js
 // @updateURL          https://raw.githubusercontent.com/tsai82118/wb-passive-helper/main/wb-passive-helper.user.js
-// @description        純被動偵測微博影片（含4K/2K/HDR/HEVC）、原圖與長圖（支援原圖/去水印/官方端點降級）、Live Photo 動態短片、相簿大圖燈箱自動彈出與轉發原博；檔名含發文日期、支援已下載標記、拖放記憶位置、右鍵解鎖與帳號時間戳記憶
-// @description:zh-CN  纯被动检测微博视频（含4K/2K/HDR/HEVC）、原图与长图（支持原图/去水印/官方端点降级）、Live Photo 动态短片、相册大图灯箱自动弹出与转发原博；文件名含发文日期、支持已下载标记、拖放记忆位置、右键解锁与账号时间戳记忆
-// @description:en     Passive-first Weibo helper for HD/4K/HDR videos, original/long photos, Live Photos, album lightbox auto-popup & reposts — date-stamped filenames, downloaded badges, draggable UI, right-click unlock, and local timestamp memory.
+// @description        純被動偵測微博影片（含4K/2K/HDR/HEVC）、原圖與長圖（支援原圖/去水印/官方端點降級）、Live Photo 動態短片、首頁／個人主頁／分組・搜尋頁動態瀑布牆懸停／捲動免放大被動偵測、相簿大圖燈箱自動彈出、👤 作者空間網址一鍵複製與轉發原博；檔名含發文日期、支援已下載標記、拖放記憶位置、右鍵解鎖與帳號時間戳記憶
+// @description:zh-CN  纯被动检测微博视频（含4K/2K/HDR/HEVC）、原图与长图（支持原图/去水印/官方端点降级）、Live Photo 动态短片、首页／个人主页／分组・搜索页动态瀑布墙悬停／滚动免放大被动检测、相册大图灯箱自动弹出、👤 作者空间网址一键复制与转发原博；文件名含发文日期、支持已下载标记、拖放记忆位置、右键解锁与账号时间戳记忆
+// @description:en     Passive-first Weibo helper for HD/4K/HDR videos, original/long photos, Live Photos, hover/scroll passive detection of feed waterfall cards on home/profile/group-search pages without enlarging, album lightbox auto-popup, one-click author-space URL copy & reposts — date-stamped filenames, downloaded badges, draggable UI, right-click unlock, and local timestamp memory.
 // @match              https://weibo.com/*
 // @match              https://www.weibo.com/*
 // @match              https://weibo.com.cn/*
@@ -74,7 +74,6 @@
   const POS_STORE_KEY = 'wb_panel_pos_v1';
   const PHOTO_MODE_KEY = 'wb_photo_mode_v2';       // 'largest' | 'oslarge' | 'hd_api'
   const UNLOCK_RC_KEY = 'wb_unlock_rightclick_v1'; // boolean
-  const FALLBACK_WINDOW_MS = 15 * 60 * 1000;
   const PANEL_ROOT_ID = 'wb-passive-helper-root';
 
   const WB_MEDIA_HEADERS = {
@@ -370,7 +369,7 @@
     }
   };
 
-  // 1) 帳號狀態記憶（登入牆時間戳 + 外部 yt-dlp/gallery-dl 成功時間戳）
+  // 1) 帳號狀態記憶（外部 yt-dlp/gallery-dl 成功時間戳）
   const normalizeAccountKey = (uid, name) => {
     const cleanUid = String(uid || '').trim();
     if (/^\d{5,}$/.test(cleanUid)) return `uid:${cleanUid}`;
@@ -385,30 +384,6 @@
   };
   const loadAccountMap = () => parseStoreObj(HISTORY_STORE_KEY) || {};
 
-  const markWallAccount = (uid, name, code) => {
-    const key = normalizeAccountKey(uid, name);
-    if (!key) return null;
-    const map = loadAccountMap();
-    const now = Date.now();
-    const prev = map[key] || {
-      uid: String(uid || ''), name: String(name || ''), status: 'wall',
-      wallCount: 0, lastWallAt: 0, lastWallCode: '', okCount: 0, lastOkAt: 0, lastOkCode: '', updatedAt: 0,
-    };
-    const next = {
-      ...prev,
-      uid: String(uid || prev.uid || ''),
-      name: String(name || prev.name || ''),
-      status: 'wall',
-      wallCount: (prev.wallCount || 0) + 1,
-      lastWallAt: now,
-      lastWallCode: code || prev.lastWallCode || '',
-      updatedAt: now,
-    };
-    map[key] = next;
-    saveAccountMap(map);
-    return next;
-  };
-
   const markExternalOkAccount = (uid, name, code) => {
     const key = normalizeAccountKey(uid, name);
     if (!key) return null;
@@ -416,10 +391,9 @@
     const now = Date.now();
     const prev = map[key] || {
       uid: String(uid || ''), name: String(name || ''), status: 'ok',
-      wallCount: 0, lastWallAt: 0, lastWallCode: '', okCount: 0, lastOkAt: 0, lastOkCode: '', updatedAt: 0,
+      okCount: 0, lastOkAt: 0, lastOkCode: '', updatedAt: 0,
     };
     const next = {
-      ...prev,
       uid: String(uid || prev.uid || ''),
       name: String(name || prev.name || ''),
       status: 'ok',
@@ -473,6 +447,14 @@
     if (post?.code) push(`code:${post.code}`);
     if (code) push(`code:${code}`);
     if (pageId?.oid) push(`oid:${pageId.oid}`);
+    if (bundle.feedCard) {
+      const fc = bundle.feedCard;
+      if (fc.origMid && /^\d{10,}$/.test(fc.origMid)) push(`mid:${fc.origMid}`);
+      if (fc.mid && /^\d{10,}$/.test(fc.mid)) push(`mid:${fc.mid}`);
+      if (fc.origCode) push(`code:${fc.origCode}`);
+      if (fc.code) push(`code:${fc.code}`);
+      if (fc.oid) push(`oid:${fc.oid}`);
+    }
     return keys;
   };
 
@@ -1642,15 +1624,350 @@
   };
   if (!IS_BG_VIEWER_TAB) hookNetworkPassive();
 
+  // ====== 動態瀑布牆卡片純被動偵測（首頁／個人主頁／分組・搜尋頁免放大）======
+  // 微博使用 vue-recycle-scroller 虛擬捲動，<article> 節點會被回收重複利用，
+  // 因此切勿在 DOM 節點上快取舊貼文 ID，每次偵測都必須即時從 DOM 解析。
+  let hoveredFeedCard = null;
+  let lastFeedCardSig = '';
+
+  const isElementVisibleInViewport = (el) => {
+    if (!el || !el.isConnected) return null;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const rect = el.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) return null;
+    const st = getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return null;
+    const scrollerItem = el.closest?.('.vue-recycle-scroller__item-view');
+    if (scrollerItem && scrollerItem !== el) {
+      const ost = getComputedStyle(scrollerItem);
+      if (ost.display === 'none' || ost.visibility === 'hidden' || Number(ost.opacity) === 0) return null;
+    }
+    return rect;
+  };
+
+  const parseArticleMeta = (articleEl) => {
+    const meta = {
+      uid: '', code: '', mid: '', author: '', createdAt: '',
+      origUid: '', origCode: '', origMid: '', origAuthor: '', origCreatedAt: '',
+      oid: '', isRepost: false,
+    };
+    if (!articleEl) return meta;
+
+    const linkMetaFromScope = (scope) => {
+      const out = { uid: '', code: '', mid: '' };
+      if (!scope) return out;
+      for (const a of scope.querySelectorAll('a[href]')) {
+        const hrefs = [a.getAttribute?.('href') || '', a.href || ''];
+        for (const href of hrefs) {
+          if (!href || href.includes('/u/')) continue;
+          const sm = href.match(/weibo\.com\/(\d{5,})\/([A-Za-z0-9]{6,25})(?:[/?#]|$)/);
+          if (sm) {
+            out.uid = sm[1];
+            out.code = sm[2];
+            out.mid = /^\d{12,}$/.test(out.code) ? out.code : cache.codeToMid.get(out.code) || mblogidToMid(out.code);
+            return out;
+          }
+          const dm = href.match(/\/(?:detail|status)\/(\d{12,})/);
+          if (dm) {
+            out.mid = dm[1];
+            out.code = midToMblogid(out.mid);
+            return out;
+          }
+        }
+      }
+      return out;
+    };
+
+    const authorMetaFromScope = (scope) => {
+      const out = { uid: '', author: '' };
+      if (!scope) return out;
+      const ariaEl = scope.querySelector('a[aria-label]');
+      if (ariaEl) {
+        out.author = (ariaEl.getAttribute?.('aria-label') || ariaEl.textContent || '').trim();
+        const hm = (ariaEl.getAttribute?.('href') || ariaEl.href || '').match(/\/u\/(\d{5,})/);
+        if (hm) out.uid = hm[1];
+        const uc = (ariaEl.getAttribute?.('usercard') || '').trim();
+        if (!out.uid && /^\d{5,}$/.test(uc)) out.uid = uc;
+      }
+      if (!out.uid) {
+        for (const sel of ['a[usercard]', 'a[href*="/u/"]']) {
+          const el = scope.querySelector(sel);
+          if (!el) continue;
+          const hm = (el.getAttribute?.('href') || el.href || '').match(/\/u\/(\d{5,})/);
+          if (hm) { out.uid = hm[1]; break; }
+          const uc = (el.getAttribute?.('usercard') || '').trim();
+          if (/^\d{5,}$/.test(uc)) { out.uid = uc; break; }
+        }
+      }
+      if (!out.author) {
+        const nameEl = scope.querySelector('a[href*="/u/"]');
+        if (nameEl) {
+          const t = (nameEl.getAttribute?.('aria-label') || nameEl.textContent || '').trim();
+          if (t && t.length <= 40) out.author = t;
+        }
+      }
+      return out;
+    };
+
+    const createdAtFromScope = (scope) => {
+      if (!scope) return '';
+      for (const a of scope.querySelectorAll('a[title]')) {
+        const t = (a.getAttribute?.('title') || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(t)) return t;
+      }
+      return '';
+    };
+
+    const header = articleEl.querySelector('header') || articleEl;
+    const mainLink = linkMetaFromScope(header);
+    meta.uid = mainLink.uid;
+    meta.code = mainLink.code;
+    meta.mid = mainLink.mid;
+    const mainAuthor = authorMetaFromScope(header);
+    meta.author = mainAuthor.author;
+    if (!meta.uid && mainAuthor.uid) meta.uid = mainAuthor.uid;
+    meta.createdAt = createdAtFromScope(header);
+
+    // 僅在明確的轉發區塊內解析原博資訊，避免誤抓底部轉發按鈕或內文提及
+    const retweetEl = articleEl.querySelector('.retweet, .wbpro-feed-reText');
+    if (retweetEl) {
+      meta.isRepost = true;
+      const origLink = linkMetaFromScope(retweetEl);
+      const origAuthor = authorMetaFromScope(retweetEl);
+      meta.origUid = origLink.uid || origAuthor.uid;
+      meta.origCode = origLink.code;
+      meta.origMid = origLink.mid;
+      meta.origAuthor = origAuthor.author;
+      meta.origCreatedAt = createdAtFromScope(retweetEl);
+    }
+
+    for (const a of articleEl.querySelectorAll('a[href*="/tv/show/1034:"], a[href*="video.weibo.com/show?fid=1034:"]')) {
+      const oid = extractFidFromUrl(a.getAttribute?.('href') || a.href || '');
+      if (oid) {
+        meta.oid = oid;
+        break;
+      }
+    }
+    return meta;
+  };
+
+  const extractFeedCardInfo = (articleEl) => {
+    if (!articleEl) return null;
+    const meta = parseArticleMeta(articleEl);
+    const { mid, code, oid, origMid, origCode } = meta;
+    const makeSig = (photos = []) => mid || code || oid || origMid || photos[0]?.pid || '';
+
+    let matchedPost = null;
+    const midCandidates = [
+      mid,
+      code ? cache.codeToMid.get(code) : '',
+      origMid,
+      origCode ? cache.codeToMid.get(origCode) : '',
+    ];
+    for (const candMid of midCandidates) {
+      if (candMid && cache.postsByMid.has(candMid)) {
+        matchedPost = cache.postsByMid.get(candMid);
+        break;
+      }
+    }
+    const videoByOidHit = oid ? cache.videoByOid.get(oid) || null : null;
+    let passiveHit = null;
+    for (const key of [mid, code, oid, origMid, origCode]) {
+      if (key && cache.passiveVideoUrls.has(key)) {
+        const arr = cache.passiveVideoUrls.get(key);
+        if (arr?.length) {
+          passiveHit = arr;
+          break;
+        }
+      }
+    }
+    const matchedHasMedia = Boolean(
+      matchedPost &&
+      (matchedPost.photos?.length ||
+        matchedPost.liveVideos?.length ||
+        matchedPost.videoItems?.some((v) => v.tracks.length > 0))
+    );
+    if (matchedHasMedia || videoByOidHit || passiveHit) {
+      return {
+        articleEl,
+        ...meta,
+        matchedPost,
+        domPhotos: [],
+        domLiveVideos: [],
+        domVideoTracks: [],
+        hasDomVideoShell: Boolean(videoByOidHit || passiveHit),
+        sig: makeSig(),
+      };
+    }
+
+    const inExcludedZone = (el) =>
+      Boolean(el?.closest?.('header, footer') || el?.closest?.(`#${PANEL_ROOT_ID}`));
+
+    const domPhotos = [];
+    const seenPhotoKeys = new Set();
+    for (const img of articleEl.querySelectorAll('.picture img, .woo-picture-main img, .wbpro-feed-content img, .retweet img')) {
+      if (inExcludedZone(img)) continue;
+      const rawSrc = img.currentSrc || img.src || img.getAttribute?.('data-src') || '';
+      const normSrc = normalizeUrl(rawSrc);
+      if (!normSrc) continue;
+      let host = '';
+      try {
+        host = new URL(normSrc).hostname.toLowerCase();
+      } catch {
+        continue;
+      }
+      if (!/(^|\.)sinaimg\.cn$/i.test(host) && !/(^|\.)sina\.cn$/i.test(host)) continue;
+      if (isAvatarOrNonContentImg(normSrc)) continue;
+      const rect = img.getBoundingClientRect?.();
+      const w = Number(img.naturalWidth) || Number(rect?.width) || 0;
+      const h = Number(img.naturalHeight) || Number(rect?.height) || 0;
+      if (Math.max(w, h) > 0 && Math.max(w, h) <= 32) continue;
+      const largeUrl = toLargeUrl(normSrc);
+      if (!largeUrl || !/^https:\/\//i.test(largeUrl)) continue;
+      const pid = pidFromImageUrl(largeUrl);
+      const dedupKey = pid || urlPathname(largeUrl);
+      if (dedupKey && seenPhotoKeys.has(dedupKey)) continue;
+      if (dedupKey) seenPhotoKeys.add(dedupKey);
+      const ext = guessImageExt(largeUrl);
+      const isGif = ext === 'gif';
+      const ratio = w > 0 && h > 0 ? h / w : 0;
+      domPhotos.push({
+        pid,
+        slideIndex: domPhotos.length + 1,
+        url: largeUrl,
+        oslargeUrl: isGif ? '' : toOslargeUrl(largeUrl),
+        hdApiUrl: !isGif && pid ? `https://weibo.com/ajax/common/download?pid=${encodeURIComponent(pid)}` : '',
+        width: w,
+        height: h,
+        ext,
+        isGif,
+        isLive: false,
+        isLong: ratio >= 2.2 || (w > 0 && h > 0 && w / h >= 2.8),
+        aspectRatio: ratio ? Number(ratio.toFixed(2)) : 0,
+      });
+    }
+
+    const domLiveVideos = [];
+    const seenLiveUrls = new Set();
+    for (const a of articleEl.querySelectorAll('a[href*="livephoto="]')) {
+      if (inExcludedZone(a)) continue;
+      const rawUrl = normalizeUrl(a.getAttribute?.('href') || a.href || '');
+      if (!rawUrl || !isValidLivePhotoUrl(rawUrl)) continue;
+      if (seenLiveUrls.has(rawUrl)) continue;
+      seenLiveUrls.add(rawUrl);
+      const unwrapped = unwrapLivePhotoUrl(rawUrl);
+      const fallbackUrls = unwrapped && unwrapped !== rawUrl && isValidLivePhotoUrl(unwrapped) ? [unwrapped] : [];
+      const holder = a.closest?.('.woo-picture-main, .picture') || articleEl;
+      const nearImg = holder?.querySelector?.('img');
+      domLiveVideos.push({
+        pid: nearImg ? pidFromImageUrl(normalizeUrl(nearImg.currentSrc || nearImg.src || '')) : '',
+        slideIndex: domLiveVideos.length + 1,
+        url: rawUrl,
+        fallbackUrl: fallbackUrls[0] || '',
+        fallbackUrls,
+        ext: guessVideoExt(rawUrl, 'mov'),
+        isHd: false,
+        source: 'DOM/livephoto',
+      });
+    }
+
+    const domVideoTracks = [];
+    const seenVideoUrls = new Set();
+    for (const videoEl of articleEl.querySelectorAll('video')) {
+      if (inExcludedZone(videoEl)) continue;
+      if (videoEl.closest?.('.woo-picture-main, .picture')) continue;
+      const raw = videoEl.currentSrc || videoEl.src || videoEl.querySelector?.('source[src]')?.src || '';
+      const url = normalizeUrl(raw);
+      if (!url || /livephoto=/i.test(url) || !isDirectVideoUrl(url)) continue;
+      if (seenVideoUrls.has(url)) continue;
+      seenVideoUrls.add(url);
+      const dims = parseTemplateDims(url);
+      domVideoTracks.push({
+        url,
+        width: Number(videoEl.videoWidth) || dims.width || 0,
+        height: Number(videoEl.videoHeight) || dims.height || 0,
+        qualityIndex: qualityScoreFromText(url) || Math.min(Number(videoEl.videoWidth) || dims.width || 0, Number(videoEl.videoHeight) || dims.height || 0),
+        bitrateKbps: 0,
+        fps: detectFps(0, url),
+        codec: detectCodec(url),
+        hdrKind: detectHdrKind(url),
+        label: '播放器直連',
+        mime: isHlsUrl(url) ? 'application/x-mpegURL' : 'video/mp4',
+        isHls: isHlsUrl(url),
+        ext: guessVideoExt(url, 'mp4'),
+        source: 'DOM/Video',
+      });
+    }
+    sortVideoTracks(domVideoTracks);
+
+    const hasDomVideoShell = Boolean(
+      domVideoTracks.length || oid || articleEl.querySelector('.video-js, .wbpv-tech')
+    );
+
+    if (!domPhotos.length && !domLiveVideos.length && !domVideoTracks.length && !hasDomVideoShell) {
+      return null;
+    }
+    return {
+      articleEl,
+      ...meta,
+      matchedPost,
+      domPhotos,
+      domLiveVideos,
+      domVideoTracks,
+      hasDomVideoShell,
+      sig: makeSig(domPhotos),
+    };
+  };
+
+  const detectActiveFeedCard = () => {
+    try {
+      if (hoveredFeedCard && isElementVisibleInViewport(hoveredFeedCard)) {
+        const hit = extractFeedCardInfo(hoveredFeedCard);
+        if (hit) return hit;
+      }
+      const vh = window.innerHeight || 720;
+      const focusY = vh * 0.38;
+      let best = null;
+      let bestScore = Infinity;
+      for (const el of document.querySelectorAll('article')) {
+        if (el.closest?.(`#${PANEL_ROOT_ID}`)) continue;
+        const rect = isElementVisibleInViewport(el);
+        if (!rect) continue;
+        const info = extractFeedCardInfo(el);
+        if (!info) continue;
+        let dist = Math.abs((rect.top + rect.bottom) / 2 - focusY);
+        if (rect.top <= focusY && focusY <= rect.bottom) dist *= 0.35;
+        if (dist < bestScore) {
+          bestScore = dist;
+          best = info;
+        }
+      }
+      return best;
+    } catch {
+      return null;
+    }
+  };
+
   // 被動兜底：監聽目前頁面 <video> 載入直連（僅作為無 API 軌道時備援，零額外請求）
   const recordPassiveVideoFromElement = (videoEl) => {
     if (!videoEl || videoEl.tagName !== 'VIDEO') return;
-    const pageId = getPageIdentity();
-    if (pageId.kind !== 'status' && pageId.kind !== 'tv') return;
     const raw = videoEl.currentSrc || videoEl.src || videoEl.querySelector('source[src]')?.src || '';
+    // 排除 Live Photo 懸停預覽影片，避免汙染一般影片快取
+    if (videoEl.closest('.woo-picture-main, .picture') || /livephoto=/i.test(raw)) return;
     const url = normalizeUrl(raw);
     if (!url || !isDirectVideoUrl(url)) return;
-    const key = pageId.mid || pageId.code || pageId.oid;
+    const pageId = getPageIdentity();
+    let key = '';
+    if (pageId.kind === 'status' || pageId.kind === 'tv') {
+      key = pageId.mid || pageId.code || pageId.oid;
+    } else {
+      const art = videoEl.closest?.('article');
+      if (!art) return;
+      const meta = parseArticleMeta(art);
+      key = meta.mid || meta.code || meta.oid || meta.origMid || meta.origCode;
+    }
     if (!key) return;
     const arr = cache.passiveVideoUrls.get(key) || [];
     const dims = parseTemplateDims(url);
@@ -1855,14 +2172,15 @@
     return info;
   };
 
-  const getCleanUrl = (pageId, post, lightbox = null) => {
+  const getCleanUrl = (pageId, post, lightbox = null, feedCard = null) => {
     if (pageId.kind === 'tv' && pageId.oid) return `https://weibo.com/tv/show/${pageId.oid}`;
-    const uid = post?.uid || lightbox?.uid || pageId.uid;
-    const code = post?.code || lightbox?.code || pageId.code;
-    const mid = post?.mid || lightbox?.mid || pageId.mid;
+    const uid = post?.mediaOwnerUid || feedCard?.origUid || post?.uid || feedCard?.uid || lightbox?.uid || pageId.uid;
+    const code = post?.mediaOriginCode || feedCard?.origCode || post?.code || feedCard?.code || lightbox?.code || pageId.code;
+    const mid = post?.mediaOriginMid || feedCard?.origMid || post?.mid || feedCard?.mid || lightbox?.mid || pageId.mid;
     if (uid && code) return `https://weibo.com/${uid}/${code}`;
     if (mid && /^\d{10,}$/.test(mid)) return `https://weibo.com/detail/${mid}`;
     if (code) return `https://weibo.com/detail/${code}`;
+    if (feedCard?.oid) return `https://weibo.com/tv/show/${feedCard.oid}`;
     return `${location.origin}${location.pathname}`;
   };
 
@@ -1871,6 +2189,8 @@
     let post = null;
     let lightbox = null;
     let isLightbox = false;
+    let feedCard = null;
+    let isFeedCard = false;
 
     if (pageId.kind === 'status') {
       if (pageId.mid && cache.postsByMid.has(pageId.mid)) {
@@ -1903,7 +2223,7 @@
         };
       }
     } else {
-      // 相簿頁／主頁／搜尋頁：偵測是否點開大圖燈箱
+      // 相簿頁／主頁／搜尋頁：Priority 1 燈箱；Priority 2 動態瀑布牆卡片
       lightbox = detectActiveLightbox();
       if (lightbox) {
         isLightbox = true;
@@ -1911,6 +2231,52 @@
           post = cache.postsByMid.get(lightbox.mid);
         } else if (lightbox.code && cache.codeToMid.has(lightbox.code)) {
           post = cache.postsByMid.get(cache.codeToMid.get(lightbox.code)) || null;
+        }
+      }
+      if (!lightbox) {
+        feedCard = detectActiveFeedCard();
+        if (feedCard) {
+          isFeedCard = true;
+          const feedMidCandidates = [
+            feedCard.mid,
+            feedCard.code ? cache.codeToMid.get(feedCard.code) : '',
+            feedCard.origMid,
+            feedCard.origCode ? cache.codeToMid.get(feedCard.origCode) : '',
+          ];
+          for (const candMid of feedMidCandidates) {
+            if (candMid && cache.postsByMid.has(candMid)) {
+              post = cache.postsByMid.get(candMid);
+              break;
+            }
+          }
+          if (!post && feedCard.matchedPost && (
+            feedCard.matchedPost.photos?.length ||
+            feedCard.matchedPost.liveVideos?.length ||
+            feedCard.matchedPost.videoItems?.some((v) => v.tracks.length > 0)
+          )) {
+            post = feedCard.matchedPost;
+          }
+          if (!post && feedCard.oid && cache.videoByOid.has(feedCard.oid)) {
+            const tv = cache.videoByOid.get(feedCard.oid);
+            post = {
+              mid: tv.mid || feedCard.oid,
+              code: feedCard.oid.replace(/^1034:/, ''),
+              uid: tv.uid,
+              author: tv.author,
+              mediaOwnerUid: tv.uid,
+              mediaOwnerName: tv.author,
+              mediaOriginMid: '',
+              mediaOriginCode: '',
+              mediaOriginCreatedAt: '',
+              isRepost: false,
+              visibility: { type: 'public', label: '公開' },
+              isVipOnly: false,
+              createdAt: tv.createdAt || '',
+              photos: [],
+              liveVideos: [],
+              videoItems: [{ oid: tv.oid, slideIndex: 0, title: tv.title, coverUrl: tv.coverUrl || '', tracks: tv.tracks }],
+            };
+          }
         }
       }
     }
@@ -1928,21 +2294,26 @@
     const author =
       post?.mediaOwnerName ||
       post?.author ||
+      feedCard?.origAuthor ||
+      feedCard?.author ||
       domFb.author ||
       (isLightbox ? getProfileAuthorFromDom() : '') ||
       '';
-    const uid = post?.mediaOwnerUid || post?.uid || lightbox?.uid || domFb.uid || '';
+    const uid = post?.mediaOwnerUid || post?.uid || lightbox?.uid || feedCard?.origUid || feedCard?.uid || domFb.uid || '';
     const code =
       post?.mediaOriginCode ||
       post?.code ||
       lightbox?.code ||
+      feedCard?.origCode ||
+      feedCard?.code ||
       pageId.code ||
       (pageId.oid ? pageId.oid.replace(/^1034:/, '') : '') ||
+      (feedCard?.oid ? feedCard.oid.replace(/^1034:/, '') : '') ||
       (lightbox?.pid ? lightbox.pid.slice(0, 12) : '');
-    const createdAt = post?.mediaOriginCreatedAt || post?.createdAt || domFb.createdAt || '';
+    const createdAt = post?.mediaOriginCreatedAt || post?.createdAt || feedCard?.origCreatedAt || feedCard?.createdAt || domFb.createdAt || '';
 
     let photos = post?.photos || [];
-    const liveVideos = post?.liveVideos || [];
+    let liveVideos = post?.liveVideos || [];
     let videoItems = (post?.videoItems || []).filter((v) => v.tracks.length > 0);
 
     // 若處於相簿大圖燈箱且原博尚未進快取，以燈箱大圖建立即時單圖 Bundle
@@ -1969,12 +2340,32 @@
       ];
     }
 
+    // 動態卡片 DOM 備援媒體（僅當 API 快取未命中完整貼文時掛上）
+    if (isFeedCard && !post) {
+      photos = feedCard.domPhotos || [];
+      liveVideos = feedCard.domLiveVideos || [];
+      if (feedCard.domVideoTracks?.length) {
+        videoItems = [{ oid: feedCard.oid || '', slideIndex: 0, title: '', coverUrl: '', tracks: feedCard.domVideoTracks }];
+      }
+    }
+
     // 播放器 DOM 被動影片兜底（僅當 API 未抓到任何影片軌時掛上）
-    if (!videoItems.length && (pageId.kind === 'status' || pageId.kind === 'tv')) {
-      const pKey = pageId.mid || pageId.code || pageId.oid;
-      const domTracks = pKey ? cache.passiveVideoUrls.get(pKey) : null;
+    if (!videoItems.length && (pageId.kind === 'status' || pageId.kind === 'tv' || isFeedCard)) {
+      const pKey = pageId.mid || pageId.code || pageId.oid || feedCard?.mid || feedCard?.code || feedCard?.oid || feedCard?.origMid || feedCard?.origCode || '';
+      let domTracks = pKey ? cache.passiveVideoUrls.get(pKey) : null;
+      if (!domTracks?.length) {
+        for (const candKey of [feedCard?.mid, feedCard?.code, feedCard?.oid, feedCard?.origMid, feedCard?.origCode]) {
+          if (candKey && cache.passiveVideoUrls.has(candKey)) {
+            const arr = cache.passiveVideoUrls.get(candKey);
+            if (arr?.length) {
+              domTracks = arr;
+              break;
+            }
+          }
+        }
+      }
       if (domTracks?.length) {
-        videoItems = [{ oid: pageId.oid || '', slideIndex: 0, title: '', coverUrl: '', tracks: domTracks }];
+        videoItems = [{ oid: pageId.oid || feedCard?.oid || '', slideIndex: 0, title: '', coverUrl: '', tracks: domTracks }];
       }
     }
 
@@ -1986,6 +2377,8 @@
       domFb,
       lightbox,
       isLightbox,
+      feedCard,
+      isFeedCard,
       lightboxMid: lightbox?.mid || '',
       author,
       uid,
@@ -2063,21 +2456,22 @@
     }
     if (apiState.busy) return;
 
-    const { pageId, post, videoItems, lightbox } = getCurrentMediaBundle();
+    const { pageId, post, videoItems, lightbox, feedCard } = getCurrentMediaBundle();
     const targetStatusId =
       pageId.kind === 'status'
         ? pageId.code || pageId.mid
-        : lightbox?.code || lightbox?.mid || '';
+        : lightbox?.code || lightbox?.mid || feedCard?.code || feedCard?.mid || '';
 
-    if (pageId.kind === 'other' && !targetStatusId) {
-      showToast('請先點進單篇微博詳情頁、影片專頁，或相簿燈箱有對應原博時再點「⚠️ 查API」', true);
-      return;
-    }
-
+    const feedOid = feedCard?.oid && !apiState.queriedOids.has(feedCard.oid) ? feedCard.oid : '';
     const unqueriedOid =
       pageId.kind === 'tv' && pageId.oid && !apiState.queriedOids.has(pageId.oid)
         ? pageId.oid
-        : videoItems.map((v) => v.oid).find((oid) => oid && !apiState.queriedOids.has(oid)) || '';
+        : videoItems.map((v) => v.oid).find((oid) => oid && !apiState.queriedOids.has(oid)) || feedOid || '';
+
+    if (pageId.kind === 'other' && !targetStatusId && !unqueriedOid) {
+      showToast('請先點進單篇微博詳情頁、影片專頁，或相簿燈箱有對應原博時再點「⚠️ 查API」', true);
+      return;
+    }
 
     const needStatusFetch =
       Boolean(targetStatusId) && !post && !apiState.queriedStatuses.has(targetStatusId);
@@ -2234,20 +2628,20 @@
       };
     }
 
+    if (bundle.isFeedCard && !post) {
+      return {
+        mode: 'direct',
+        recordKey: '',
+        reason: '已從動態卡片擷取 DOM 媒體，可直接下載或手動點「⚠️ 查API」取得完整多圖／Live／高畫質影片',
+        comp,
+      };
+    }
+
     if (vis.type !== 'public' && vis.type !== 'unknown') {
       return {
         mode: 'direct',
         recordKey: '',
         reason: `${vis.label || '非公開'}貼文（必鎖登入）→ 直接用瀏覽器一鍵另存`,
-        comp,
-      };
-    }
-
-    if (rec?.status === 'wall') {
-      return {
-        mode: 'wall',
-        recordKey: key,
-        reason: `${label} 上次外部工具遇訪客／登入牆（${fmtShortTime(rec.lastWallAt)}｜${rec.wallCount}次）→ 直接用瀏覽器一鍵另存`,
         comp,
       };
     }
@@ -2266,7 +2660,7 @@
       return {
         mode: 'hls',
         recordKey: '',
-        reason: '偵測到 HLS 串流 (.m3u8) → 建議點「⬇ 複製 FFmpeg」下載',
+        reason: '偵測到 HLS 串流 (.m3u8) → 建議點「複製FFmpeg指令」下載',
         comp,
       };
     }
@@ -2651,24 +3045,6 @@
     throw lastErr;
   };
 
-  // ====== 登入牆自動學習 ======
-  const maybeLearnWallFromDirectDownload = (bundle) => {
-    const { pageId, post, uid, author } = bundle;
-    const code = pageId.code || post?.code || '';
-    const visType = post?.visibility?.type || 'unknown';
-    const isPrivate = visType !== 'public' && visType !== 'unknown';
-    if (!code || isPrivate || lastUrlCopy.code !== code || Date.now() - lastUrlCopy.at > FALLBACK_WINDOW_MS) {
-      return '';
-    }
-    const targetUid = uid || lastUrlCopy.uid;
-    const targetName = author || lastUrlCopy.name;
-    const rec = markWallAccount(targetUid, targetName, code);
-    if (!rec) return '';
-    lastUrlCopy.code = '';
-    updateUi();
-    return `｜📝 已記錄 @${targetName || targetUid} 疑似遇訪客／登入牆 (${fmtShortTime(rec.lastWallAt)})`;
-  };
-
   // ====== 操作處理：影片、選畫質、圖片、Live Photo、全部另存 ======
   const chooseVideoItem = (videoItems, code) => {
     if (!videoItems.length) return null;
@@ -2752,7 +3128,6 @@
       );
       reporter.stop();
       markBundleDownloaded(bundle, '影片', 1);
-      const learnedNote = maybeLearnWallFromDirectDownload(bundle);
       const totalSize = Number(dlRes?.size) || 0;
       const elapsedMs = Math.max(1, Date.now() - itemStartAt);
       const summaryMeta = [
@@ -2760,7 +3135,7 @@
         `耗時 ${fmtElapsed(elapsedMs)}`,
         totalSize > 0 ? `均速 ${fmtSpeed(totalSize / (elapsedMs / 1000))}` : '',
       ].filter(Boolean).join(' · ');
-      showToast(`✓ 影片下載完成：${filename}${learnedNote}`, false, 0, {
+      showToast(`✓ 影片下載完成：${filename}`, false, 0, {
         sticky: true,
         allowClose: true,
         ownerKey,
@@ -2795,6 +3170,32 @@
       downloadBusy = false;
       updateUi();
     }
+  };
+
+  const handleCopyFfmpegCommand = () => {
+    if (downloadBusy) {
+      showToast('下載進行中，請稍候...', true);
+      return;
+    }
+    const bundle = getCurrentMediaBundle();
+    const { videoItems, author, code, createdAt } = bundle;
+    if (!videoItems.length) {
+      showToast('本頁沒有可用的 HLS 影片軌道', true);
+      return;
+    }
+    const picked = chooseVideoItem(videoItems, code);
+    if (!picked) return;
+    const { chosen, suffix } = picked;
+    const track = chosen.tracks.find((t) => t.isHls) || null;
+    if (!track) {
+      showToast('本頁影片可直接由瀏覽器下載，請使用「⬇ 另存影片」', true);
+      return;
+    }
+    const outFile = buildMediaFilename(author, code || chosen.oid || 'video', suffix, 'mp4', createdAt);
+    const outArg = psPathQuote(`${OUT_DIR.replace(/[\\/]+$/, '')}\\${outFile}`);
+    const cmd = `ffmpeg -referer 'https://weibo.com/' -i ${psQuote(track.url)} -c copy ${outArg}`;
+    copyText(cmd);
+    showToast(`✓ 已複製 PowerShell FFmpeg 下載指令 (${outFile})`, false, 6000);
   };
 
   const buildViewerBridgeBaseUrl = () => {
@@ -3555,7 +3956,6 @@
       }
 
       if (okTasks.length > 0) markBundleDownloaded(bundle, downloadedKind, okTasks.length);
-      const learnedNote = okTasks.length > 0 ? maybeLearnWallFromDirectDownload(bundle) : '';
       const elapsedMs = Math.max(1, Date.now() - batchStartAt);
       const summaryMeta = [
         totalBytesSaved > 0 ? `共 ${fmtBytes(totalBytesSaved)}` : '',
@@ -3565,8 +3965,8 @@
 
       if (failedTasks.length === 0) {
         const successMsg = isRetry
-          ? `✓ 已完成重試並另存全部 ${okTasks.length} ${unitLabel}失敗項目！（末檔：${lastSavedName}）${learnedNote}`
-          : `✓ 已完成另存全部 ${okTasks.length} ${unitLabel}${batchTitle}！（末檔：${lastSavedName}）${learnedNote}`;
+          ? `✓ 已完成重試並另存全部 ${okTasks.length} ${unitLabel}失敗項目！（末檔：${lastSavedName}）`
+          : `✓ 已完成另存全部 ${okTasks.length} ${unitLabel}${batchTitle}！（末檔：${lastSavedName}）`;
         showToast(successMsg, false, 0, {
           sticky: true,
           allowClose: true,
@@ -3723,13 +4123,13 @@
 
   // ====== 網址複製與帳號／已下載紀錄管理 ======
   const handleUrlCopy = () => {
-    const { pageId, post, lightbox, uid, author } = getCurrentMediaBundle();
-    const url = getCleanUrl(pageId, post, lightbox);
+    const { pageId, post, lightbox, feedCard, uid, author } = getCurrentMediaBundle();
+    const url = getCleanUrl(pageId, post, lightbox, feedCard);
     copyText(url);
 
     const visType = post?.visibility?.type || 'unknown';
     const isPrivate = visType !== 'public' && visType !== 'unknown';
-    const code = pageId.code || post?.code || lightbox?.code || '';
+    const code = feedCard?.code || pageId.code || post?.code || lightbox?.code || '';
     if (code && !isPrivate) {
       lastUrlCopy.code = code;
       lastUrlCopy.uid = uid;
@@ -3741,7 +4141,7 @@
   };
 
   const handleMarkExternalSuccess = () => {
-    const { pageId, post, lightbox, uid, author } = getCurrentMediaBundle();
+    const { pageId, post, lightbox, feedCard, uid, author } = getCurrentMediaBundle();
     const visType = post?.visibility?.type || 'unknown';
     if (visType !== 'public' && visType !== 'unknown') {
       showToast('此貼文為非公開／受限貼文，不需記錄外部未登入成功', true);
@@ -3749,7 +4149,7 @@
     }
     const targetUid = uid || lastUrlCopy.uid;
     const targetName = author || lastUrlCopy.name;
-    const code = pageId.code || post?.code || lightbox?.code || '';
+    const code = feedCard?.code || pageId.code || post?.code || lightbox?.code || '';
     if (!targetUid && !targetName) {
       showToast('本頁未偵測到博主帳號資訊，無法記錄', true);
       return;
@@ -3758,6 +4158,66 @@
     if (lastUrlCopy.code === code) lastUrlCopy.code = '';
     updateUi();
     showToast(`✅ 已記錄 @${targetName || targetUid} 外部工具成功（${fmtTime(rec?.lastOkAt)}）`);
+  };
+
+  const getAuthorSpaceInfo = (bundle) => {
+    let uid = String(bundle?.uid || '').trim();
+    let author = String(bundle?.author || '').trim();
+    if (!/^\d{5,}$/.test(uid)) uid = '';
+
+    // 非燈箱／非動態卡片時，依序嘗試頁面本身的個人主頁 uid 與安全 DOM 備援
+    if (!uid && !bundle?.isLightbox && !bundle?.isFeedCard) {
+      const pageUid = String(bundle?.pageId?.uid || '').trim();
+      if (/^\d{5,}$/.test(pageUid)) uid = pageUid;
+    }
+    if (!uid && !bundle?.isLightbox && !bundle?.isFeedCard) {
+      const selectors = [
+        '[class*="ProfileHeader"] a[href*="/u/"]',
+        'article header a[href*="/u/"]',
+        'article header a[usercard]',
+      ];
+      for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        if (el.closest?.(`#${PANEL_ROOT_ID}`)) continue;
+        if (el.closest?.('[class*="comment"], [class*="Comment"]')) continue;
+        const hm = (el.getAttribute?.('href') || el.href || '').match(/\/u\/(\d{5,})/);
+        if (hm) {
+          uid = hm[1];
+          if (!author) {
+            const t = (el.getAttribute?.('aria-label') || el.textContent || '').trim();
+            if (t && t.length <= 40) author = t;
+          }
+          break;
+        }
+        const uc = (el.getAttribute?.('usercard') || '').trim();
+        if (/^\d{5,}$/.test(uc)) {
+          uid = uc;
+          if (!author) {
+            const t = (el.getAttribute?.('aria-label') || el.textContent || '').trim();
+            if (t && t.length <= 40) author = t;
+          }
+          break;
+        }
+      }
+    }
+
+    return {
+      uid,
+      author,
+      url: uid ? `https://weibo.com/u/${uid}` : '',
+    };
+  };
+
+  const handleCopyAuthorSpaceUrl = () => {
+    const bundle = getCurrentMediaBundle();
+    const { author, url } = getAuthorSpaceInfo(bundle);
+    if (!url) {
+      showToast('本頁尚未偵測到博主 UID（請先對準動態卡片或進入貼文／主頁）', true);
+      return;
+    }
+    copyText(url);
+    showToast(`✓ 已複製作者空間乾淨網址${author ? ` (@${author})` : ''}：${url}`);
   };
 
   const handleClearCurrentDownloaded = () => {
@@ -3789,7 +4249,16 @@
 
   const handleExportRecords = () => {
     const map = loadAccountMap();
-    const count = Object.keys(map).length;
+    const accounts = {};
+    for (const [k, r] of Object.entries(map)) {
+      if (!r || r.status !== 'ok') continue;
+      accounts[k] = {
+        uid: String(r.uid || ''), name: String(r.name || ''), status: 'ok',
+        okCount: Number(r.okCount) || 0, lastOkAt: Number(r.lastOkAt) || 0,
+        lastOkCode: String(r.lastOkCode || ''), updatedAt: Number(r.updatedAt) || 0,
+      };
+    }
+    const count = Object.keys(accounts).length;
     if (!count) {
       showToast('目前沒有任何帳號紀錄可匯出', true);
       return;
@@ -3797,7 +4266,7 @@
     const payload = {
       schema: 'weibo-passive-helper-records-v2',
       exportedAt: new Date().toISOString(),
-      accounts: map,
+      accounts,
     };
     copyText(JSON.stringify(payload, null, 2));
     showToast(`✓ 已將 ${count} 筆微博帳號紀錄（含時間戳 JSON）複製到剪貼簿`);
@@ -3813,18 +4282,15 @@
       const current = loadAccountMap();
       let mergedCount = 0;
       for (const [k, rec] of Object.entries(incoming)) {
-        if (!k || !rec || (rec.status !== 'wall' && rec.status !== 'ok')) continue;
+        if (!k || !rec || rec.status !== 'ok') continue;
         const prev = current[k];
-        const inUpdated = Number(rec.updatedAt) || Number(rec.lastWallAt) || Number(rec.lastOkAt) || 0;
+        const inUpdated = Number(rec.updatedAt) || Number(rec.lastOkAt) || 0;
         const prevUpdated = prev?.updatedAt || 0;
         if (!prev || inUpdated >= prevUpdated) {
           current[k] = {
             uid: String(rec.uid || prev?.uid || ''),
             name: String(rec.name || prev?.name || ''),
-            status: rec.status,
-            wallCount: Math.max(Number(rec.wallCount) || 0, prev?.wallCount || 0),
-            lastWallAt: Math.max(Number(rec.lastWallAt) || 0, prev?.lastWallAt || 0),
-            lastWallCode: (Number(rec.lastWallAt) || 0) >= (prev?.lastWallAt || 0) ? String(rec.lastWallCode || '') : (prev?.lastWallCode || ''),
+            status: 'ok',
             okCount: Math.max(Number(rec.okCount) || 0, prev?.okCount || 0),
             lastOkAt: Math.max(Number(rec.lastOkAt) || 0, prev?.lastOkAt || 0),
             lastOkCode: (Number(rec.lastOkAt) || 0) >= (prev?.lastOkAt || 0) ? String(rec.lastOkCode || '') : (prev?.lastOkCode || ''),
@@ -3843,7 +4309,7 @@
 
   const handleManageRecords = () => {
     const map = loadAccountMap();
-    const entries = Object.entries(map);
+    const entries = Object.entries(map).filter(([, r]) => r && r.status === 'ok');
     if (!entries.length) {
       showToast('目前沒有任何本機帳號紀錄');
       return;
@@ -3851,11 +4317,9 @@
     const text = entries
       .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
       .map(([k, r], i) => {
-        const icon = r.status === 'wall' ? '⚠️登入牆' : '✅外部成功';
         const label = r.name ? `@${r.name}${r.uid ? `(${r.uid})` : ''}` : k;
-        const wPart = r.lastWallAt ? `牆:${r.wallCount}次(${fmtTime(r.lastWallAt)})` : '';
         const oPart = r.lastOkAt ? `成功:${r.okCount}次(${fmtTime(r.lastOkAt)})` : '';
-        return `${i + 1}. ${label} [${icon}] ${[wPart, oPart].filter(Boolean).join(' / ')}`;
+        return `${i + 1}. ${label} [✅外部成功] ${oPart}`;
       })
       .join('\n');
     if (confirm(`本機微博帳號狀態紀錄（共 ${entries.length} 個）：\n\n${text}\n\n按「確定」清空全部紀錄，按「取消」保留。`)) {
@@ -3881,7 +4345,7 @@
 
   const handleDumpToClipboard = () => {
     const bundle = getCurrentMediaBundle();
-    const { pageId, post, lightbox, author, uid, code, createdAt, photos, liveVideos, videoItems, totalCached } = bundle;
+    const { pageId, post, lightbox, feedCard, author, uid, code, createdAt, photos, liveVideos, videoItems, totalCached } = bundle;
     if (!photos.length && !liveVideos.length && !videoItems.length) {
       showToast('本頁尚未偵測到任何媒體（可按 F5 重整或點「⚠️ 查API」）', true);
       return;
@@ -3892,10 +4356,11 @@
     const dlRec = getDownloadedRecord(bundle);
     lines.push('=== 微博媒體偵測報告 ===');
     lines.push(`頁面網址: ${location.href}`);
-    lines.push(`乾淨網址: ${getCleanUrl(pageId, post, lightbox)}`);
-    lines.push(`貼文短碼: ${code || '-'} (mid=${post?.mid || lightbox?.mid || pageId.mid || '-'})`);
+    lines.push(`乾淨網址: ${getCleanUrl(pageId, post, lightbox, feedCard)}`);
+    lines.push(`貼文短碼: ${code || '-'} (mid=${post?.mid || feedCard?.mid || lightbox?.mid || pageId.mid || '-'})`);
     lines.push(`發文日期: ${createdAt ? `${fmtDateCompact(createdAt)} (${createdAt})` : '(未知)'}`);
     lines.push(`作者帳號: ${author ? '@' + author : '(未知)'}${uid ? ` (UID: ${uid})` : ''}${post?.isRepost ? ` [轉發原博：@${post.mediaOwnerName}]` : ''}`);
+    if (uid) lines.push(`作者空間: https://weibo.com/u/${uid}`);
     lines.push(`可見範圍: ${post?.visibility?.label || '未知'}`);
     lines.push(`已下載過: ${dlRec ? `是 (${dlRec.kind}×${dlRec.count} @ ${fmtTime(dlRec.at)})` : '否'}`);
     lines.push(`貼文組成: ${comp.text}`);
@@ -3956,7 +4421,7 @@
     privBadge: null, dlBadge: null, badge: null,
     info: null, hint: null, hintText: null, unflagBtn: null,
     currentRecordKey: '',
-    vidBtn: null, qualBtn: null, urlBtn: null, okBtn: null, apiBtn: null,
+    vidBtn: null, qualBtn: null, urlBtn: null, authorUrlBtn: null, ffmpegBtn: null, okBtn: null, apiBtn: null, btnRow: null,
     photoRow: null, openPhotosBtn: null, savePhotosBtn: null, saveLiveBtn: null, saveAllBtn: null,
     toast: null, toastMsg: null, toastMeta: null, toastBarWrap: null, toastBarFill: null,
     toastActions: null, toastTimer: null, stickyToastOwnerKey: '',
@@ -4056,6 +4521,9 @@
       bundle.pageId?.oid ||
       bundle.lightbox?.mid ||
       bundle.lightbox?.pid ||
+      bundle.feedCard?.mid ||
+      bundle.feedCard?.code ||
+      bundle.feedCard?.oid ||
       location.pathname
     );
   };
@@ -4272,23 +4740,28 @@
       display: 'none', padding: '2px 6px', fontSize: '10px', color: '#ddd',
       border: '1px solid rgba(255,255,255,0.28)',
     });
-    unflagBtn.title = '忘記此博主的登入牆 / 外部工具成功紀錄';
+    unflagBtn.title = '忘記此博主的外部工具成功紀錄';
     hint.append(hintText, unflagBtn);
 
     const btnRow = makeEl('div', { display: 'flex', gap: '5px', flexWrap: 'wrap' });
     const vidBtn = makeBtn('⬇ 另存影片', '#ff8200', () => handleVideoDownload(false));
-    vidBtn.title = '直接由瀏覽器下載最高畫質單檔影片（免 FFmpeg；若僅 HLS 則自動複製 FFmpeg 指令）';
+    vidBtn.title = '直接由瀏覽器下載最高畫質單檔影片（免 FFmpeg；僅直連可下載時顯示於照片列）';
     const qualBtn = makeBtn('🎛️ 畫質', '#3a3a46', () => handleVideoDownload(true));
     qualBtn.title = '手動選擇清晰度或編碼（如 4K / 1080p / HEVC / H.264）';
     const urlBtn = makeBtn('🔗 複製網址', '#3a3a46', handleUrlCopy);
     urlBtn.title = '複製乾淨微博連結，給外部 yt-dlp / gallery-dl 使用';
+    const authorUrlBtn = makeBtn('👤 作者空間', '#3a3a46', handleCopyAuthorSpaceUrl);
+    authorUrlBtn.title = '複製作者空間乾淨網址（https://weibo.com/u/...）';
+    const ffmpegBtn = makeBtn('複製FFmpeg指令', '#0095f6', handleCopyFfmpegCommand);
+    ffmpegBtn.title = 'HLS 備援：複製 PowerShell FFmpeg 下載指令';
+    ffmpegBtn.style.display = 'none';
     const okBtn = makeBtn('✓ 外部OK', '#264032', handleMarkExternalSuccess);
     okBtn.title = '可選：外部工具下載成功後點一下，記錄此博主成功時間戳';
     const dumpBtn = makeBtn('📋 格式', '#3a3a46', handleDumpToClipboard);
     dumpBtn.title = '複製所有偵測到的影片流、封面原圖、原圖直連與 Live Photo 清單';
     const apiBtn = makeBtn('⚠️ 查API', '#8a4b08', handleManualApiLookup);
     apiBtn.title = '手動單次補查貼文 API 或影片高畫質 TV 介面（內建 5 秒冷卻與自動熔斷）';
-    btnRow.append(vidBtn, qualBtn, urlBtn, okBtn, dumpBtn, apiBtn);
+    btnRow.append(urlBtn, authorUrlBtn, ffmpegBtn, vidBtn, qualBtn, okBtn, dumpBtn, apiBtn);
 
     const photoRow = makeEl('div', {
       display: 'none', gap: '5px', flexWrap: 'wrap',
@@ -4333,7 +4806,7 @@
 
     Object.assign(ui, {
       root, panel, miniBtn, privBadge, dlBadge, badge, info, hint, hintText, unflagBtn,
-      vidBtn, qualBtn, urlBtn, okBtn, apiBtn, photoRow, openPhotosBtn, savePhotosBtn, saveLiveBtn, saveAllBtn,
+      vidBtn, qualBtn, urlBtn, authorUrlBtn, ffmpegBtn, okBtn, apiBtn, btnRow, photoRow, openPhotosBtn, savePhotosBtn, saveLiveBtn, saveAllBtn,
       toast, toastMsg, toastMeta, toastBarWrap, toastBarFill, toastActions,
     });
 
@@ -4347,7 +4820,18 @@
     const pCount = photos.length;
     const lCount = liveVideos.length;
     const vCount = videoItems.length;
-    if (!pCount && !lCount) {
+    const topTrack = videoItems[0]?.tracks[0] || null;
+    const hasDirectVideo = Boolean(topTrack && !topTrack.isHls);
+    // 直連可下載影片時，將「另存影片」移至照片列「另存全部照片」之後；其餘情況隱藏
+    if (ui.vidBtn && ui.photoRow && ui.saveLiveBtn) {
+      if (hasDirectVideo) {
+        ui.photoRow.insertBefore(ui.vidBtn, ui.saveLiveBtn);
+        ui.vidBtn.style.display = 'inline-block';
+      } else {
+        ui.vidBtn.style.display = 'none';
+      }
+    }
+    if (!pCount && !lCount && !hasDirectVideo) {
       ui.photoRow.style.display = 'none';
       return;
     }
@@ -4417,20 +4901,21 @@
     }
 
     const bundle = getCurrentMediaBundle();
-    if (ui.stickyToastOwnerKey && getPostOwnerKey(bundle) !== ui.stickyToastOwnerKey) {
+    if (!downloadBusy && ui.stickyToastOwnerKey && getPostOwnerKey(bundle) !== ui.stickyToastOwnerKey) {
       hideToast();
     }
-    const { pageId, post, domFb, lightbox, isLightbox, author, uid, code, createdAt, photos, liveVideos, videoItems } = bundle;
+    const { pageId, post, domFb, lightbox, isLightbox, feedCard, isFeedCard, author, uid, code, createdAt, photos, liveVideos, videoItems } = bundle;
     const isMediaPage = pageId.kind === 'status' || pageId.kind === 'tv';
+    const hasActiveSurface = isMediaPage || isLightbox || isFeedCard;
 
     // 相簿頁／動態頁點開大圖燈箱時自動彈出到前景，關閉燈箱後自動收合
     if (isLightbox && !lastLightboxActive) {
       ui.userCollapsed = false;
       setCollapsed(false, false);
-    } else if (!isLightbox && lastLightboxActive && !isMediaPage && !ui.userCollapsed) {
+    } else if (!isLightbox && lastLightboxActive && !isMediaPage && !isFeedCard && !ui.userCollapsed) {
       setCollapsed(true, false);
     } else if (!ui.userCollapsed) {
-      setCollapsed(!(isMediaPage || isLightbox), false);
+      setCollapsed(!hasActiveSurface, false);
     }
     lastLightboxActive = isLightbox;
     lastLightboxSig = isLightbox ? (lightbox?.src || '') : '';
@@ -4447,11 +4932,14 @@
 
     // 手動查 API 按鈕狀態
     const targetStatusId =
-      pageId.kind === 'status' ? pageId.code || pageId.mid : lightbox?.code || lightbox?.mid || '';
+      pageId.kind === 'status'
+        ? pageId.code || pageId.mid
+        : lightbox?.code || lightbox?.mid || feedCard?.code || feedCard?.mid || '';
+    const feedOid = feedCard?.oid && !apiState.queriedOids.has(feedCard.oid) ? feedCard.oid : '';
     const unqueriedOid =
       pageId.kind === 'tv' && pageId.oid && !apiState.queriedOids.has(pageId.oid)
         ? pageId.oid
-        : videoItems.map((v) => v.oid).find((oid) => oid && !apiState.queriedOids.has(oid)) || '';
+        : videoItems.map((v) => v.oid).find((oid) => oid && !apiState.queriedOids.has(oid)) || feedOid || '';
     const statusQueried = Boolean(targetStatusId && apiState.queriedStatuses.has(targetStatusId));
 
     if (apiState.blocked) {
@@ -4498,6 +4986,10 @@
       ui.privBadge.textContent = `🖼️ 燈箱${shortAuthor}`;
       ui.privBadge.style.background = 'rgba(56, 189, 248, 0.22)';
       ui.privBadge.style.color = '#7dd3fc';
+    } else if (isFeedCard && !post) {
+      ui.privBadge.textContent = `📰 動態${shortAuthor}`;
+      ui.privBadge.style.background = 'rgba(45, 212, 191, 0.2)';
+      ui.privBadge.style.color = '#5eead4';
     } else if (isRestricted) {
       ui.privBadge.textContent = `🔒 ${vis.label || '受限'}${shortAuthor}`;
       ui.privBadge.style.background = 'rgba(235, 87, 87, 0.22)';
@@ -4518,19 +5010,33 @@
     ui.okBtn.style.border = justCopiedUrl ? '1px solid #7ef29d' : '1px solid rgba(255,255,255,0.18)';
     ui.okBtn.style.background = justCopiedUrl ? '#1f6f43' : '#264032';
 
+    // 作者空間按鈕需在無媒體提前返回前更新，確保個人主頁／純文字貼文亦可複製
+    if (ui.authorUrlBtn) {
+      const authorSpace = getAuthorSpaceInfo(bundle);
+      ui.authorUrlBtn.style.opacity = authorSpace.url ? '1' : '0.45';
+      ui.authorUrlBtn.title = authorSpace.url
+        ? `複製作者空間乾淨網址${authorSpace.author ? ` (@${authorSpace.author})` : ''}：${authorSpace.url}`
+        : '本頁尚未偵測到博主 UID（請先對準動態卡片或進入貼文／主頁）';
+    }
+    const feedTag = isFeedCard && !post?.isRepost ? (!post ? ' [動態DOM]' : ' [動態]') : '';
+
     if (!hasMedia) {
       ui.vidBtn.textContent = '⬇ 另存影片';
       ui.vidBtn.style.background = '#3a3a46';
       ui.vidBtn.style.opacity = '0.45';
+      ui.vidBtn.style.display = 'none';
+      if (ui.ffmpegBtn) ui.ffmpegBtn.style.display = 'none';
       ui.qualBtn.style.opacity = '0.4';
-      ui.badge.textContent = post ? '純文字' : '待攔截';
+      ui.badge.textContent = isFeedCard ? '動態待補抓' : post ? '純文字' : '待攔截';
       ui.badge.style.background = 'rgba(255,255,255,0.12)';
       ui.badge.style.color = '#aaa';
       ui.info.textContent = isMediaPage
         ? post
           ? `[${code || pageId.oid}] 此篇微博未包含圖片或影片`
           : `[${code || pageId.oid}] 尚未攔截到 API（請按 F5 重整或點「⚠️ 查API」補抓）`
-        : '請點進單篇微博詳情頁、影片專頁，或點擊相簿大圖檢視';
+        : isFeedCard
+          ? '[動態] 已定位動態卡片殼層，請點「⚠️ 查API」補抓完整媒體，或將滑鼠移至／捲動至含圖影的動態卡片、點開大圖燈箱'
+          : '請將滑鼠移至／捲動至含圖片／影片的動態卡片，或點開大圖燈箱，或進入單篇微博詳情頁';
       ui.hint.style.display = 'none';
       ui.unflagBtn.style.display = 'none';
       ui.currentRecordKey = '';
@@ -4545,10 +5051,13 @@
     const dateSuffix = dateBadge ? ` · ${dateBadge}` : '';
 
     if (topV) {
+      const isHlsTop = Boolean(topV.isHls);
+      if (ui.ffmpegBtn) ui.ffmpegBtn.style.display = isHlsTop ? 'inline-block' : 'none';
       ui.vidBtn.disabled = downloadBusy;
+      ui.vidBtn.style.display = isHlsTop ? 'none' : 'inline-block';
       ui.vidBtn.style.opacity = downloadBusy ? '0.7' : '1';
-      ui.vidBtn.textContent = downloadBusy ? '⏳ 下載中...' : topV.isHls ? '⬇ 複製 FFmpeg' : '⬇ 另存影片';
-      ui.vidBtn.style.background = topV.isHls ? '#0095f6' : '#e66a00';
+      ui.vidBtn.textContent = downloadBusy ? '⏳ 下載中...' : '⬇ 另存影片';
+      ui.vidBtn.style.background = '#e66a00';
       ui.qualBtn.style.opacity = totalTrackOpts > 1 ? '1' : '0.45';
       ui.qualBtn.style.background = totalTrackOpts > 1 ? '#4f46e5' : '#3a3a46';
       ui.qualBtn.textContent = `🎛️ 畫質 (${totalTrackOpts})`;
@@ -4560,11 +5069,13 @@
       ui.badge.style.color = topV.hdrKind ? '#ffd166' : '#ffb86c';
 
       const repostTag = post?.isRepost ? ' [轉發原博]' : '';
-      ui.info.textContent = `[${code || 'video'}${dateSuffix}${repostTag}] ${formatTrackShort(topV)}${comp.isMixed ? ` ｜ ${comp.text}` : ''}`;
+      ui.info.textContent = `[${code || 'video'}${dateSuffix}${repostTag}${feedTag}] ${formatTrackShort(topV)}${comp.isMixed ? ` ｜ ${comp.text}` : ''}`;
     } else {
+      if (ui.ffmpegBtn) ui.ffmpegBtn.style.display = 'none';
       ui.vidBtn.textContent = '⬇ 另存影片';
       ui.vidBtn.style.background = '#3a3a46';
       ui.vidBtn.style.opacity = '0.42';
+      ui.vidBtn.style.display = 'none';
       ui.qualBtn.textContent = '🎛️ 畫質';
       ui.qualBtn.style.background = '#3a3a46';
       ui.qualBtn.style.opacity = '0.4';
@@ -4581,17 +5092,12 @@
 
       const repostTag = post?.isRepost ? ' [轉發原博]' : isLightbox && !post ? ' [燈箱原圖]' : '';
       const modeTag = getPhotoMode() === 'oslarge' ? '去水印oslarge' : getPhotoMode() === 'hd_api' ? '官方端點' : 'API原畫質';
-      ui.info.textContent = `[${code || 'photo'}${dateSuffix}${repostTag}] ${comp.text}（首張 ${firstPh?.width || '?'}x${firstPh?.height || '?'}｜${modeTag}）`;
+      ui.info.textContent = `[${code || 'photo'}${dateSuffix}${repostTag}${feedTag}] ${comp.text}（首張 ${firstPh?.width || '?'}x${firstPh?.height || '?'}｜${modeTag}）`;
     }
 
     ui.hint.style.display = 'flex';
     ui.currentRecordKey = rec.recordKey || '';
-    if (rec.mode === 'wall') {
-      ui.hintText.textContent = `⚠️ ${rec.reason}`;
-      ui.hintText.style.color = '#ffd166';
-      ui.hintText.style.background = 'rgba(255, 179, 0, 0.14)';
-      ui.unflagBtn.style.display = 'inline-block';
-    } else if (rec.mode === 'verified_ok') {
+    if (rec.mode === 'verified_ok') {
       ui.hintText.textContent = `✅ ${rec.reason}`;
       ui.hintText.style.color = '#7ef29d';
       ui.hintText.style.background = 'rgba(46, 204, 113, 0.16)';
@@ -4635,17 +5141,38 @@
     // 播放器 DOM 被動影片兜底（零主動請求）
     document.addEventListener('play', (e) => recordPassiveVideoFromElement(e.target), true);
     document.addEventListener('loadedmetadata', (e) => recordPassiveVideoFromElement(e.target), true);
+    // 動態瀑布牆懸停鎖定（面板內移動時維持鎖定，零主動請求）
+    document.addEventListener('mouseover', (e) => {
+      if (getPageIdentity().kind !== 'other' || downloadBusy) return;
+      if (e.target?.closest?.(`#${PANEL_ROOT_ID}`)) return;
+      const art = e.target?.closest?.('article');
+      if (!art || art === hoveredFeedCard) return;
+      if (extractFeedCardInfo(art) || !hoveredFeedCard || !isElementVisibleInViewport(hoveredFeedCard)) {
+        hoveredFeedCard = art;
+        scheduleUiUpdate(100);
+      }
+    }, true);
+    window.addEventListener('scroll', () => {
+      if (getPageIdentity().kind !== 'other') return;
+      scheduleUiUpdate(160);
+    }, { passive: true });
 
     setInterval(() => {
       if (!ui.root || !document.body?.contains(ui.root)) mountUi();
       if (location.href !== lastHref) {
         lastHref = location.href;
+        hoveredFeedCard = null;
+        lastFeedCardSig = '';
         updateUi();
       } else if (getPageIdentity().kind === 'other') {
-        // 僅在非詳情頁低頻檢查燈箱開關或切圖狀態（避免重度 MutationObserver）
+        // 僅在非詳情頁低頻檢查燈箱開關、切圖與動態卡片簽名（避免重度 MutationObserver）
         const nowLb = detectActiveLightbox();
         const nowSig = nowLb ? (nowLb.src || '') : '';
-        if (Boolean(nowLb) !== lastLightboxActive || nowSig !== lastLightboxSig) updateUi();
+        const feedSig = detectActiveFeedCard()?.sig || '';
+        if (Boolean(nowLb) !== lastLightboxActive || nowSig !== lastLightboxSig || feedSig !== lastFeedCardSig) {
+          lastFeedCardSig = feedSig;
+          updateUi();
+        }
       }
     }, 800);
   };
@@ -4668,6 +5195,7 @@
   GM_registerMenuCommand('🎞️ 批次另存全部 Live Photo 短片', handleDownloadAllLiveVideos);
   GM_registerMenuCommand('📦 一鍵另存本篇全部媒體（圖＋Live＋片）', handleDownloadEverything);
   GM_registerMenuCommand('🔗 複製乾淨微博網址', handleUrlCopy);
+  GM_registerMenuCommand('👤 複製作者空間乾淨網址 (weibo.com/u/...)', handleCopyAuthorSpaceUrl);
   GM_registerMenuCommand('✅ 標記此博主外部工具下載成功', handleMarkExternalSuccess);
   GM_registerMenuCommand('📋 複製本頁媒體與格式報告', handleDumpToClipboard);
   GM_registerMenuCommand('⚠️ 手動單次補查貼文 / 4K 影片 API', handleManualApiLookup);

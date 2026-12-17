@@ -43,9 +43,12 @@ Recommended with **[Tampermonkey](https://www.tampermonkey.net/)** or the open-s
 - **Persistent Download Status Bar & Selective Failure Recovery**:
   - Stays visible during active transfers and after completion (dismissible via `✕` or automatically cleared when navigating to another post), showing a **progress bar**, **adaptive byte units** (`250/500 KB` vs. `0.5/1.5 MB`), **sliding-window transfer speed**, **CDN stall timer**, and final transfer summary (total size, elapsed time, average speed).
   - Reports exact failed item labels (e.g., `p11`, `p2 Live`, `影片p1`) with **`🔄 僅重試失敗項目`** (appending `download_timestamp` to bust negative CDN cache) and **`🖼️ 僅在新背景頁面開啟失敗項目`** action buttons.
+- **Passive Feed-Waterfall Detection (No Enlarging Needed)**:
+  - On home, profile, or group/search pages, hover over or scroll to a feed card containing photos/videos to target that post without opening the lightbox or detail page. Cached passive API originals and multi-quality video tracks take priority; a pure-DOM fallback (photos, Live Photos, direct video URLs) is used only on a cache miss, and text-only cards are filtered out.
+  - In-feed player `<video>` elements provide a video fallback (Live Photo hover previews are isolated and never pollute the regular video cache); **`🔗 複製網址`** on the waterfall copies the targeted card's clean post URL.
 - **Album Lightbox Auto-Popup, Downloaded Badges & Local Memory**:
   - Automatically surfaces the floating panel when opening an album/feed lightbox (correlating `pid -> mid` from `/ajax/profile/getImageWall`) and collapses on close.
-  - Includes local downloaded post tracking (up to `3000` records), dual-timestamp account wall/external-success history, JSON export/merge import, optional right-click/drag unlock, and a 100% `document.createElement` + `textContent` Trusted Types-safe UI.
+  - Includes local downloaded post tracking (up to `3000` records), account external-success timestamp history, JSON export/merge import, optional right-click/drag unlock, and a 100% `document.createElement` + `textContent` Trusted Types-safe UI.
 - **Optional Manual Button (`⚠️ 查API`)**: Strictly opt-in; protected by per-post/per-OID deduplication, a 5-second cooldown, and an automatic circuit breaker on HTTP `401/403/414/418/429`, login/challenge redirects, or restriction JSON signals.
 
 ---
@@ -54,9 +57,11 @@ Recommended with **[Tampermonkey](https://www.tampermonkey.net/)** or the open-s
 
 | Button | Description |
 | :--- | :--- |
-| **`⬇ 另存影片`** | Downloads the highest-quality single-file MP4 directly in-browser (copies a PowerShell FFmpeg command if only HLS `.m3u8` is available). |
+| **`⬇ 另存影片`** | Shown only for directly browser-downloadable video tracks (placed after "Save all photos" in the photo row); downloads the highest-quality single-file MP4 directly in-browser. |
+| **`複製FFmpeg指令`** | Shown only when an HLS `.m3u8` stream is detected (placed after `👤 作者空間`); copies a PowerShell FFmpeg download command as a fallback. |
 | **`🎛️ 畫質`** | Manually chooses among multiple resolutions or codecs (`4K`, `1080p HEVC`, `HDR`, etc.). |
-| **`🔗 複製網址`** | Copies a tracking-free clean Weibo URL for unauthenticated `yt-dlp` / `gallery-dl`. |
+| **`🔗 複製網址`** | Copies a tracking-free clean Weibo URL for unauthenticated `yt-dlp` / `gallery-dl`; on the feed waterfall it targets the hovered/focused card. |
+| **`👤 作者空間`** | One-click copies the creator's clean profile URL `https://weibo.com/u/<uid>`; repost cards prefer the original author, and it also works on profile pages with text-only posts. |
 | **`✓ 外部OK`** | *Optional*: Records a timestamp marking unauthenticated external-tool success for the current creator. |
 | **`📋 格式`** | Copies a complete diagnostic report of video streams, covers, original image URLs, and Live Photo links to clipboard. |
 | **`⚠️ 查API`** | *Advanced / Manual*: Single status or high-res TV API lookup with 5-second cooldown and automatic circuit breaker. |
