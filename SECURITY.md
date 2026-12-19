@@ -69,7 +69,7 @@ Security fixes are provided on a best-effort basis for the latest released versi
 
 | Version | Support status |
 | --- | --- |
-| Latest (`1.1.x` / `main`) | Supported on a best-effort basis |
+| Latest (`main`) | Supported on a best-effort basis |
 | Older versions | Not supported |
 
 建議使用者始終透過最新版本的 `wb-passive-helper.user.js` 保持更新。
